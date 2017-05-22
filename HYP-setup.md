@@ -68,16 +68,17 @@ And finally it's ok, I'm in mon mode!
 But there were several issues:
 
 After changing mode from SVC to MON (and all others) - registers switch happens (banking). So to continue my C code I have to save SP (and LR) register before switching to other mode, and restore after switching. So it looks like:
-      mov r1, sp
-      mov r2, lr
-      msr cpsr_c, r0
-      mov sp, r1
-      mov lr, r2
+```
+mov r1, sp
+mov r2, lr
+msr cpsr_c, r0
+mov sp, r1
+mov lr, r2
+```
+Test of `CPSR` register after the switch proves that the switch really happens. Now I can set `SCR.NS` to 1 and make all setups for HYP mode. E.g. I tested that I can read `HVBAR`. It's value is `0x00000000`, no surprises here.
 
-Test of CPSR register after the switch proves that the switch really happens. Now I can set SCR.NS to 1 and make all setups for HYP mode. E.g. I tested that I can read HVBAR.  It's value is 0x00000000, no surprises here.
-
-But the same trick (direct CPSR fixing) doesn't work with switching to HYP mode. The reason is:
-In Non-debug state, the only mechanisms for changing to Hyp mode are:
+But the same trick (direct `CPSR` fixing) doesn't work with switching to HYP mode. The reason is:
+In Non-debug state, the only mechanisms for changing to HYP mode are:
 — an exception taken from a Non-secure PL1 or PL0 mode
 — an exception return from Secure Monitor mode.
 So, executing HVC is the only option here.
@@ -85,20 +86,20 @@ So, executing HVC is the only option here.
 The other thing I worry about: my code itself. It works. but not sure it's "optimal" and uses ARM asm best practices. I wish someone review it.
 
 ### 19.01.2017, Thu ###
-Just an idea I go t in my head: try to use cross-compiling toolchain from my Mac OS laptop. In this case I can make (almost) all operations without Ubuntu VM. I guess it can be done with crosstools-ng (crosstool-ng.org).
+Just an idea I go t in my head: try to use cross-compiling toolchain from my Mac OS laptop. In this case I can make (almost) all operations without Ubuntu VM. I guess it can be done with ___crosstools-ng___ (crosstool-ng.org).
 
 But again, it's time to return to build system. To execute HVC I have to setup HVBAR and vector table. Therefore I have a separate files for assembler and C code.
 
 But the last thing before "big build system switch" - let's try to run the same program in HYP mode. I mean set exception vector for HVC instruction just jump to the start of my program. It's possible via mov pc, #0x81000000 trick. This instruction doesn't contain any relative values, so can be hardcoded directly in C file.
-Hm... No, it's not possible, cause 0x81000000 doesn't to imm16. =)
+Hm... No, it's not possible, cause `0x81000000` doesn't to imm16. =)
 
-About printing system - good thread is here: http://forum.43oh.com/topic/1289-tiny-printf-c-version/. To be short - the only thing I should implement - putc(), function, that interacts with serial port.
+About printing system - good thread is here: http://forum.43oh.com/topic/1289-tiny-printf-c-version/. To be short - the only thing I should implement - `putc()`, function, that interacts with serial port.
 
 ### 20.01.2017, Fri ###
 In any case for printing subsystem, I need serial driver for my board. So I think it's the next task for me.
 
 Details about UART can be found in Tegra K1 (not Jetson!) TRM (technical reference manual). Thanks to my colleague again, previously I was looking in Jetson TK1 docs.  To be short - it's 16450/16550 UART.
-I took UART-D base address (D is for 4, on my board Serial Port is marked with UART4). It is 0x70006300. Offset for TX register I took from source code of other hypervisor, but it also can be found in Tegra TK1 TRM (it's 0x0).
+I took UART-D base address (D is for 4, on my board Serial Port is marked with UART4). It is `0x70006300`. Offset for TX register I took from source code of other hypervisor, but it also can be found in Tegra TK1 TRM (it's `0x0`).
 Tested with outputting one symbol and it works!
 
 Nvidia forum thread for serial output discussion: https://devtalk.nvidia.com/default/topic/891287/jetson-tk1-uart-issues
@@ -107,17 +108,17 @@ Also a good overview of UART and serial output is here: Serial and UART Tutorial
 Jetson TK1 uses NS16550 compatible UART, so I can use driver for it.
 
 ### 23.01.2017, Mon ###
-To complete the simplest printing subsystem I need function tx_is_ready() to use it before putting a char to the TX. I saw it in several serial drivers. So the next action - to understand what is it for.
-Other hypervisor code uses UART_LSR_REG for that purposes. U-boot uses while ((serial_in(&com_port->lsr) & UART_LSR_THRE) == 0) for that.
+To complete the simplest printing subsystem I need function `tx_is_ready()` to use it before putting a char to the TX. I saw it in several serial drivers. So the next action - to understand what is it for.
+Other hypervisor code uses UART_LSR_REG for that purposes. U-boot uses ```while ((serial_in(&com_port->lsr) & UART_LSR_THRE) == 0)``` for that.
 
-Done! So, now I have local_puts(). But there were several issues (as usual).
+Done! So, now I have `local_puts()`. But there were several issues (as usual).
 
-- First - non-trivial reading of bytes. (*(volatile uint8_t)address). I'd like to have some wrappers for that: read8(), read16(), etc.
-- Second, and the main one - offset of LSR register in my board is 0x14 (as written in Tegra K1 TRM), not 0x5 (as written in another hypervisor code or some internet articles). It took some time to understand that. RTFTRM!
+- First - non-trivial reading of bytes. `(*(volatile uint8_t)address)`. I'd like to have some wrappers for that: `read8()`, `read16()`, etc.
+- Second, and the main one - offset of `LSR` register in my board is `0x14` (as written in ___Tegra K1 TRM___), not `0x5` (as written in another hypervisor code or some internet articles). It took some time to understand that. RTFTRM!
 
-Also I implemented a local version of getc(). It's quite similar to putc(), but uses RDR (ready for read) bit of LSR for wait_ready_for_read() function.
+Also I implemented a local version of `getc()`. It's quite similar to `putc()`, but uses `RDR` (ready for read) bit of `LSR` for `wait_ready_for_read()` function.
 
-The next step is full featured printf(). Need it to print digital values for debug purpose (%08x) Found out that U-Boot uses Spare Time Labs version of printf. Also found a newer version - tinnyprintf (mentioned above).
+The next step is full featured `printf()`. Need it to print digital values for debug purpose (%08x) Found out that U-Boot uses Spare Time Labs version of `printf`. Also found a newer version - tinnyprintf (mentioned above).
 
 And this step should be done out of U-Boot source tree.
 
@@ -133,29 +134,33 @@ Goal now - is to compile thees 3 files.
 I took output from u-boot make execution and should investigate it here: U-boot standalone complilation.
 
 So, the first version is:
+```
 /home/ubuntu/projects/tegra-local/toolchain/gcc-linaro-5.3.1-2016.05-x86_64_arm-eabi/bin/arm-eabi-gcc -nostdinc -isystem /home/ubuntu/projects/tegra-local/toolchain/gcc-linaro-5.3.1-2016.05-x86_64_arm-eabi/lib/gcc/arm-eabi/5.3.1/include -fno-builtin -ffreestanding -Os -fno-stack-protector -fno-delete-null-pointer-checks -g -fno-toplevel-reorder -marm -mno-thumb-interwork -mabi=aapcs -mword-relocations -fno-pic -mno-unaligned-access -ffunction-sections -fdata-sections -fno-common -ffixed-r9 -pipe -march=armv7ve -c show_mode.c
+```
 
-On linkage: __aeabi_uldivmod undefined =( It's for / operation in C code.
-This function can be found in U-Boot source tree: arch/arm/lib/uldivmod.S
+On linkage: `__aeabi_uldivmod` undefined =( It's for `/` operation in C code.
+This function can be found in U-Boot source tree: `arch/arm/lib/uldivmod.S`
 
-So, float point arithmetic is necessary for printf() - for representing digits in strings (/ and % operation). Other functions:
+So, float point arithmetic is necessary for `printf()` - for representing digits in strings (`/` and `%` operation). Other functions:
 
-- uidivmod (lib1funcs.S)
-- __div0 (div0.c)
+- `uidivmod` (`lib1funcs.S`)
+- `__div0` (`div0.c`)
 - ...
 
 May be the simplest way here is to use hardfloat toolchain (I'm using soft float at the moment). The most complicated thing here: turning float coprocessor on. Hope, it's done with u-boot (and hope Tegra has it).
 Tried hardfloat toolchain - the same situation at the moment. Look here: https://lists.linaro.org/pipermail/linaro-toolchain/2013-October/003782.html
 
 ### 25.01.2017, Wed ###
-Tried hardfloat Linaro toolchain - nothing changes. Tried different compiling options for gcc - in any case I see call to __aeabi_uldivmod in tinyprintf.o.
-Moreover - I found mention of this function in Run-time ABI for the ARM document.
+Tried hardfloat Linaro toolchain - nothing changes. Tried different compiling options for gcc - in any case I see call to `__aeabi_uldivmod` in `tinyprintf.o`.
+Moreover - I found mention of this function in ___Run-time ABI for the ARM___ document.
 
 Also found the symbol in my toolchain: arm-linux-gnueabihf/libc/usr/lib/libgcc.a. But it follows to other dependencies, so it's not a (full) decision.
 
 Quote from gcc doc:
-GCC provides a low-level runtime library, libgcc.a or libgcc_s.so.1 on some platforms. GCC generates calls to routines in this library automatically, whenever it needs to perform some operation that is too complicated to emit inline code for.
-Most of the routines in libgcc handle arithmetic operations that the target processor cannot perform directly. This includes integer multiply and divide on some machines, and all floating-point and fixed-point operations on other machines. libgcc also includes routines for exception handling, and a handful of miscellaneous operations.
+
+> GCC provides a low-level runtime library, libgcc.a or libgcc_s.so.1 on some platforms. GCC generates calls to routines in this library automatically, whenever it needs to perform some operation that is too complicated to emit inline code for.
+> Most of the routines in libgcc handle arithmetic operations that the target processor cannot perform directly. This includes integer multiply and divide on some machines, and all floating-point and fixed-point operations on other machines. libgcc also includes routines for exception handling, and a handful of miscellaneous operations.
+
 
 Another way! Turned off support of long type in printf - uldivmod gone away! It means that codegen issues is inherent only for long division operations. For integer division - everything is ok. -mhard-float works.
 BTW, there is a bug in tinyprintf.c - at the moment the build is broken when PRINTF_LONG_SUPPRT is undefined. Commit the fix later.
@@ -191,15 +196,15 @@ I'm afraid that mode switching happens, but normal program execution is broken. 
 ### 29.01.2017, Thu ###
 Tried a direct output to serial port after CPS instruction. It works! It means CPU doesn't hang or something. Issue in C runtime, I guess. Need to save/restore more banked registers?
 Moreover - `getc()` call also works! looks like it's `printf()` specific error. Argument passing issues?
-And putc() also works. So, it is not about argument passing.
+And `putc()` also works. So, it is not about argument passing.
 Made reinit of tinyprintf system and now it works! Now it's worth to understand what was the issues. Addresses? Colleague give an advice to look at static global variables that are used in tinyprintf.
-We have addresses 0x81010d84 and 0x81010d88 (or similar) for a static global variables. Looks like switching between secure and non-secure words changes either 1) mapping for the addresses 2) values of memory for these addresses.
+We have addresses `0x81010d84` and `0x81010d88` (or similar) for a static global variables. Looks like switching between secure and non-secure words changes either 1) mapping for the addresses 2) values of memory for these addresses.
 The fact is: same address in different modes has different values. Regardless whether a variable static.. Interesting moment that memory value is change partially. Instead of 0xDEADBEEF we in most cases we have 0xDEADB**F. Not sure  it's mappings issues. Somebody changes memory contents? Also return doesn't work. Investigate it later.
 Colleague made a guess that it's a cache related issue.
 Turned off D-cache and it works. The only interesting thing here: after any change to CP15 registers - execute ISB. I took it from ARM manual:
-Context changing operations include changing the Address Space Identifier (ASID), TLB maintenance operations, branch predictor maintenance operations, and all changes to the CP15 registers.
+> Context changing operations include changing the Address Space Identifier (ASID), TLB maintenance operations, branch predictor maintenance operations, and all changes to the CP15 registers.
 Oh... I should understand all that ISB, DSB, DMB.
-Nooo. it still doesn't work. Caches are disabled but init_print() is still necessary.
+Nooo. it still doesn't work. Caches are disabled but `init_print()` is still necessary.
 I guess it is for different memory access types in secure and non-secure worlds. Should read B1.5 of ARM manual.
 
 Tried to go further and enter HYP mode. And that's done! Just save PC before HVC and restore it on _hvc_handler.
