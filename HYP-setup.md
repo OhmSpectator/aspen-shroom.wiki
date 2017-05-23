@@ -1,3 +1,4 @@
+###  14.02.2017, Thu ###
 Jetson TK1 with u-boot starts at Secure State of Supervisor Mode (PL1).
 `ID_PFR1 = 0x11011` - SE, VE are enabled
 
@@ -25,13 +26,13 @@ This way I have to have more manual control under build process. So I decided to
 
 The issues here:
 
-- What build tool to use? The default answer for bare metal C projects is Make. But I'd like to use CMake. First of all because it's is understandable by my IDE - CLion. And in the same time it's quite near to Make (as i understand). May be later I'll have to move to some more complicated build system, something in python. But it will be so when I understand it's really necessary. Materials:
-- cmake-toolchains
-- How to get `printf` function? U-Boot brings it's own implementation of printing system. So in this case I should find a lib with another implementation or implement a minimal version by myself. Materials:
-- https://github.com/cjlano/tinyprintf/
+- **What build tool to use?** The default answer for bare metal C projects is Make. But I'd like to use CMake. First of all because it's is understandable by my IDE - CLion. And in the same time it's quite near to Make (as I understand). May be later I'll have to move to some more complicated build system, something in python. But it will be so when I understand it's really necessary. Materials:
+  - cmake-toolchains [TODO]
+- **How to get `printf` function?** U-Boot brings it's own implementation of printing system. So in this case I should find a lib with another implementation or implement a minimal version by myself. Materials:
+  - https://github.com/cjlano/tinyprintf/
 
 And some extra questions I faced:
-Can I use toolchain other than Linaro GCC? May be Clang? Several materials here:
+Can I use **toolchain** other than Linaro GCC? May be Clang? Several materials here:
 
 - Cross-compilation using Clang [TODO]
 - ARM Bare Metal Hello World: Comparing LLVM & ARM-GCC [TODO]
