@@ -204,6 +204,7 @@ The fact is: same address in different modes has different values. Regardless wh
 Colleague made a guess that it's a cache related issue.
 Turned off D-cache and it works. The only interesting thing here: after any change to CP15 registers - execute ISB. I took it from ARM manual:
 > Context changing operations include changing the Address Space Identifier (ASID), TLB maintenance operations, branch predictor maintenance operations, and all changes to the CP15 registers.
+
 Oh... I should understand all that ISB, DSB, DMB.
 Nooo. it still doesn't work. Caches are disabled but `init_print()` is still necessary.
 I guess it is for different memory access types in secure and non-secure worlds. Should read B1.5 of ARM manual.
