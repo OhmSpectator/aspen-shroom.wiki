@@ -200,7 +200,7 @@ Moreover - `getc()` call also works! looks like it's `printf()` specific error. 
 And `putc()` also works. So, it is not about argument passing.
 Made reinit of tinyprintf system and now it works! Now it's worth to understand what was the issues. Addresses? Colleague give an advice to look at static global variables that are used in tinyprintf.
 We have addresses `0x81010d84` and `0x81010d88` (or similar) for a static global variables. Looks like switching between secure and non-secure words changes either 1) mapping for the addresses 2) values of memory for these addresses.
-The fact is: same address in different modes has different values. Regardless whether a variable static.. Interesting moment that memory value is change partially. Instead of 0xDEADBEEF we in most cases we have 0xDEADB**F. Not sure  it's mappings issues. Somebody changes memory contents? Also return doesn't work. Investigate it later.
+The fact is: same address in different modes has different values. Regardless whether a variable static.. Interesting moment that memory value is change partially. Instead of `0xDEADBEEF` in most cases we have `0xDEADB**F`. Not sure  it's mappings issues. Somebody changes memory contents? Also return doesn't work. Investigate it later.
 Colleague made a guess that it's a cache related issue.
 Turned off D-cache and it works. The only interesting thing here: after any change to CP15 registers - execute ISB. I took it from ARM manual:
 > Context changing operations include changing the Address Space Identifier (ASID), TLB maintenance operations, branch predictor maintenance operations, and all changes to the CP15 registers.
@@ -208,7 +208,7 @@ Oh... I should understand all that ISB, DSB, DMB.
 Nooo. it still doesn't work. Caches are disabled but `init_print()` is still necessary.
 I guess it is for different memory access types in secure and non-secure worlds. Should read B1.5 of ARM manual.
 
-Tried to go further and enter HYP mode. And that's done! Just save PC before HVC and restore it on _hvc_handler.
+Tried to go further and enter HYP mode. And that's done! Just save `PC` before `HVC` and restore it on `_hvc_handler`.
 
 But it's still better to understand non-secure world magic with global variables.
 
